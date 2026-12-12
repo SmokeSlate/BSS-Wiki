@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitepress'
 
-const siteUrl = 'https://wiki.sm0ke.org'
+const siteUrl = 'https://wiki.mbf.tools'
 
 export default defineConfig({
   title: 'Beat Saber Modding Wiki',
@@ -22,6 +22,7 @@ export default defineConfig({
   ],
 
   head: [
+    ['script', {}, `if (location.hostname === 'wiki.sm0ke.org') location.replace('https://wiki.mbf.tools' + location.pathname + location.search + location.hash)`],
     ['link', { rel: 'icon', href: '/assets/logo.png' }],
     ['link', { rel: 'apple-touch-icon', sizes: '180x180', href: '/apple-touch-icon.png' }],
     ['link', { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon-32x32.png' }],
@@ -31,13 +32,13 @@ export default defineConfig({
     ['meta', { name: 'robots', content: 'index, follow' }],
     ['meta', { name: 'author', content: 'Sm0ke' }],
     ['meta', { property: 'og:type', content: 'website' }],
-    ['meta', { property: 'og:image', content: 'https://wiki.sm0ke.org/assets/logo.png' }],
+    ['meta', { property: 'og:image', content: 'https://wiki.mbf.tools/assets/logo.png' }],
     ['meta', { property: 'twitter:card', content: 'summary_large_image' }],
-    ['meta', { property: 'twitter:image', content: 'https://wiki.sm0ke.org/assets/logo.png' }],
+    ['meta', { property: 'twitter:image', content: 'https://wiki.mbf.tools/assets/logo.png' }],
     ['script', { async: '', src: 'https://www.googletagmanager.com/gtag/js?id=G-NDRRR0YEW9' }],
     ['script', {}, `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-NDRRR0YEW9');`],
     // Redirect old Docsify hash routes (/#/quest → /quest, etc.)
-    ['script', {}, `(function(){var h=location.hash;if(h&&h.startsWith('#/')){location.replace(h.slice(1).split('?')[0]||'/');}})()`],
+    ['script', {}, `(function(){var h=location.hash;if(h.startsWith('#/')&&/^[a-z0-9]/i.test(h.slice(2))){location.replace(h.slice(1).split('?')[0]||'/');}})()`],
   ],
 
   transformPageData(pageData) {
@@ -65,7 +66,7 @@ export default defineConfig({
       { text: 'Quest', link: '/preQuest' },
       { text: 'PC', link: '/prePC' },
       { text: 'FAQ', link: '/faq' },
-      { text: 'Support Chat', link: 'https://wiki.sm0ke.org/support/' },
+      { text: 'Support Chat', link: 'https://chat.mbf.tools/' },
       { text: 'Discord', link: 'https://d.sm0ke.org' },
     ],
 
@@ -102,7 +103,7 @@ export default defineConfig({
         text: 'Support',
         items: [
           { text: 'FAQ', link: '/faq' },
-          { text: 'Support Chat', link: 'https://wiki.sm0ke.org/support/' },
+          { text: 'Support Chat', link: 'https://chat.mbf.tools/' },
           { text: 'Discord ↗', link: 'https://d.sm0ke.org' },
         ],
       },
@@ -123,7 +124,7 @@ export default defineConfig({
 
     footer: {
       message: 'Not affiliated with Meta or Beat Games.',
-      copyright: 'Made by <a href="https://wiki.sm0ke.org" target="_blank">Sm0ke</a>',
+      copyright: 'Made by <a href="https://wiki.mbf.tools" target="_blank">Sm0ke</a>',
     },
   },
 

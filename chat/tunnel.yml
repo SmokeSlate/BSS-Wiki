@@ -1,0 +1,15 @@
+tunnel: 9075ce1c-8eaa-45fb-8cb0-0fc5051d3b0f
+credentials-file: /etc/cloudflared/credentials.json
+ingress:
+  - hostname: chat.mbf.tools
+    service: http://chat:8080
+  - hostname: wiki.mbf.tools
+    path: ^/support(/(index.html|old_index.html)?)?$
+    service: http://chat:8080
+  - hostname: wiki.mbf.tools
+    service: https://smokeslate.github.io
+    originRequest:
+      httpHostHeader: wiki.sm0ke.org
+  - hostname: wiki.sm0ke.org
+    service: http://chat:8080
+  - service: http_status:404

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile, readdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
-const origin = 'https://wiki.sm0ke.org'
+const origin = 'https://wiki.mbf.tools'
 const output = resolve('dist')
 const sitemap = await readFile(resolve(output, 'sitemap.xml'), 'utf8')
 const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1])
@@ -72,7 +72,7 @@ for (const location of reachable) {
 assert.deepEqual(urls.filter((url) => !reachable.has(url)), [], 'Sitemap pages must be reachable from homepage links')
 
 const robots = await readFile(resolve(output, 'robots.txt'), 'utf8')
-assert.match(robots, /^Sitemap: https:\/\/wiki\.sm0ke\.org\/sitemap\.xml\s*$/m)
+assert.match(robots, /^Sitemap: https:\/\/wiki\.mbf\.tools\/sitemap\.xml\s*$/m)
 const support = await readFile(resolve(output, 'support/index.html'), 'utf8')
 assert.ok(tags(support, 'meta').some((tag) => tag.name === 'robots' && /\bnoindex\b/.test(tag.content)), 'Support chat must stay noindex')
 assert.ok(!urls.some((url) => /\/(support|404|builder|dash)([/.]|$)/.test(new URL(url).pathname)), 'Support, error pages, and internal tools must stay out of the sitemap')

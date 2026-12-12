@@ -87,5 +87,5 @@ In-game, go to **⚙️ → Mod Settings** to switch active sabers, avatars, and
 - Manually set the path in BSManager settings if auto-detection fails.
 
 ::: warning Still stuck?
-Ask in [Discord](https://d.sm0ke.org) or the [Support Chat](https://wiki.sm0ke.org/support/). Include your Beat Saber version, a list of installed mods, and any error messages you see.
+Ask in [Discord](https://d.sm0ke.org) or the [Support Chat](https://chat.mbf.tools/). Include your Beat Saber version, a list of installed mods, and any error messages you see.
 :::

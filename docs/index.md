@@ -17,10 +17,10 @@ hero:
       link: /prePC
     - theme: alt
       text: Support Chat
-      link: https://wiki.sm0ke.org/support/
+      link: https://chat.mbf.tools/
     - theme: alt
       text: Troubleshooter
-      link: https://wiki.sm0ke.org/fix/
+      link: https://wiki.mbf.tools/fix/
 
 features:
   - icon: 🎮

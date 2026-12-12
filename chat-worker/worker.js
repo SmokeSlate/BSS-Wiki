@@ -9,7 +9,7 @@ const DISCORD_MESSAGE_LENGTH = 2000;
 const DEFAULT_SNIPPETS = {
   wiki: {
     content:
-      "## Beat Saber Standalone Modding Wiki!\n*Look at tutorials, resources and more at*\n**<https://wiki.sm0ke.org>**\n-# You can use `!wiki` to show this message",
+      "## Beat Saber Standalone Modding Wiki!\n*Look at tutorials, resources and more at*\n**<https://wiki.mbf.tools>**\n-# You can use `!wiki` to show this message",
     dynamic: false,
   },
   crgen: {
@@ -28,7 +28,7 @@ const DEFAULT_SNIPPETS = {
   },
   faq: {
     content:
-      "If you're having problems:\n# Frequently asked Questions \n**Q: How can I mod without a computer or phone?\nA: Use my tutorial!** Send a message with `!bsv` to get a link.\n\nQ: `Mobile VR Station` is missing scoped storage actions!\nA: Try uninstalling and reinstalling it. [Read this for more info.](<https://wiki.sm0ke.org/#/quest?id=_2-installing-and-updating-mvrs>)\n\nQ: Do I lose any purchased tracks when I uninstall Beat Saber / mod the game?\nA: No, you keep all purchased items when modding, but you can't play songs introduced in the version after the one you downgrade to.\n\nQ: Go to settings isn't working.\nA: Use [Quest Settings Opener](<https://github.com/SmokeSlate/QuestDevSettings/releases/download/2.0/OpenSettings.apk>). [Steps on how here.](<https://wiki.sm0ke.org/#/quest?id=_5-using-dev-tools-opener-to-enable-developer-mode>)\n\nQ: Does it work with multiple accounts?\nA: There is *limited to **no*** support with multiple accounts.\n\nQ: **I can't find `VR Android File Manager`!**\nA: Download `Mobile VR Station` and go to your library, click on the `...` and then `Settings` then `Release Channels` then select the one that is not selected (NOT `live`) and then click `Confirm`. Go back to your library and click the `...` again and then click `Update`. Once updated open the app navigate to `All Folders > Android > data` then click on `Scoped Actions` then `Request Permission`. Then install your apks.\n\n\n### Troubleshooting\n**Try this:**\n- Do you have multiple accounts?\n- Are you on the latest version?\n- Have you tried restarting your headset?\n- Did you uninstall \u2192 reinstall Beat Saber?\n- What have you done so far/when did it break?\n- **Take screenshots of what\u2019s wrong or errors!** this helps us diagnose.\n-# Send this with `!faq`",
+      "If you're having problems:\n# Frequently asked Questions \n**Q: How can I mod without a computer or phone?\nA: Use my tutorial!** Send a message with `!bsv` to get a link.\n\nQ: `Mobile VR Station` is missing scoped storage actions!\nA: Try uninstalling and reinstalling it. [Read this for more info.](<https://wiki.mbf.tools/#/quest?id=_2-installing-and-updating-mvrs>)\n\nQ: Do I lose any purchased tracks when I uninstall Beat Saber / mod the game?\nA: No, you keep all purchased items when modding, but you can't play songs introduced in the version after the one you downgrade to.\n\nQ: Go to settings isn't working.\nA: Use [Quest Settings Opener](<https://github.com/SmokeSlate/QuestDevSettings/releases/download/2.0/OpenSettings.apk>). [Steps on how here.](<https://wiki.mbf.tools/#/quest?id=_5-using-dev-tools-opener-to-enable-developer-mode>)\n\nQ: Does it work with multiple accounts?\nA: There is *limited to **no*** support with multiple accounts.\n\nQ: **I can't find `VR Android File Manager`!**\nA: Download `Mobile VR Station` and go to your library, click on the `...` and then `Settings` then `Release Channels` then select the one that is not selected (NOT `live`) and then click `Confirm`. Go back to your library and click the `...` again and then click `Update`. Once updated open the app navigate to `All Folders > Android > data` then click on `Scoped Actions` then `Request Permission`. Then install your apks.\n\n\n### Troubleshooting\n**Try this:**\n- Do you have multiple accounts?\n- Are you on the latest version?\n- Have you tried restarting your headset?\n- Did you uninstall \u2192 reinstall Beat Saber?\n- What have you done so far/when did it break?\n- **Take screenshots of what\u2019s wrong or errors!** this helps us diagnose.\n-# Send this with `!faq`",
     dynamic: false,
   },
   macro: {
@@ -72,12 +72,12 @@ const DEFAULT_SNIPPETS = {
   },
   diag: {
     content:
-      "**AI Diagnosis — code `{1}`**\n> https://wiki.sm0ke.org/fix?log={1}\nOpen that link to see a full AI diagnosis of your logs.\n-# You can use `!diag <code>` to show this",
+      "**AI Diagnosis — code `{1}`**\n> https://wiki.mbf.tools/fix?log={1}\nOpen that link to see a full AI diagnosis of your logs.\n-# You can use `!diag <code>` to show this",
     dynamic: true,
   },
   check: {
     content:
-      "**How to get an AI diagnosis of your setup:**\n1. Open **MBF Tools** on your Quest\n2. Tap **Share Debug Logs** on the home screen\n3. A code will appear (like `abc12`) — copy it\n4. Come back here and type `!diag <code>`\n   — or visit **https://wiki.sm0ke.org/fix?log=<code>** directly for the full AI analysis\n-# You can use `!check` to show this",
+      "**How to get an AI diagnosis of your setup:**\n1. Open **MBF Tools** on your Quest\n2. Tap **Share Debug Logs** on the home screen\n3. A code will appear (like `abc12`) — copy it\n4. Come back here and type `!diag <code>`\n   — or visit **https://wiki.mbf.tools/fix?log=<code>** directly for the full AI analysis\n-# You can use `!check` to show this",
     dynamic: false,
   },
   mbfli: {
