@@ -9,6 +9,9 @@ services:
     cpus: 2
     volumes:
       - uploads:/data
+      - ./revision.key:/run/secrets/visitor-revisions:ro
+    environment:
+      REVISION_KEY_FILE: /run/secrets/visitor-revisions
     ports:
       - "127.0.0.1:8791:8080"
     healthcheck:

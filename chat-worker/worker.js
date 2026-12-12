@@ -1,10 +1,11 @@
+import { discordRevision, sanitizeDiscordLabel } from "../chat/discord.mjs";
+
 const MAX_MESSAGES = 200;
 const MAX_MESSAGE_LENGTH = 8000;
 const MAX_BOT_INBOX_LIMIT = 100;
 const MAX_REQUEST_ID_LENGTH = 128;
 const PRESENCE_TTL_MS = 120000;
 const ALLTHEPICS_UPLOAD_URL = "https://allthepics.net/api/1/upload";
-const DISCORD_MESSAGE_LENGTH = 2000;
 
 const DEFAULT_SNIPPETS = {
   wiki: {
@@ -170,11 +171,11 @@ export default {
       }
 
       if (path === "/api/messages" && request.method === "PATCH") {
-        return await handlePatchMessage(request, env);
+        return await handlePatchMessage(request, env, ctx);
       }
 
       if (path === "/api/messages" && request.method === "DELETE") {
-        return await handleDeleteMessage(request, env);
+        return await handleDeleteMessage(request, env, ctx);
       }
 
       if (path === "/api/snippets" && request.method === "GET") {
@@ -689,7 +690,7 @@ async function appendConversationMessage(env, input) {
   return { message, clientToken, duplicate: false };
 }
 
-async function handlePatchMessage(request, env) {
+async function handlePatchMessage(request, env, ctx) {
   ensureDb(env);
   const payload = await readJson(request);
   const url = new URL(request.url);
@@ -705,6 +706,9 @@ async function handlePatchMessage(request, env) {
     throw new HttpError(400, "Missing fields");
   }
 
+  if (text.length > MAX_MESSAGE_LENGTH) {
+    throw new HttpError(400, `Message must be ${MAX_MESSAGE_LENGTH} characters or fewer`);
+  }
   const isAdmin = isAdminRequest(request, env);
   const token =
     payload.clientToken ||
@@ -738,7 +742,7 @@ async function handlePatchMessage(request, env) {
     }
   }
 
-  const now = Date.now();
+  const now = Math.max(Date.now(), (message.editedAt || message.createdAt) + 1);
   const editedBy = isAdmin ? "admin" : senderId;
   const updated = {
     ...message,
@@ -752,11 +756,12 @@ async function handlePatchMessage(request, env) {
   messages[index] = updated;
   const lastVisible = getLastVisibleMessage(messages);
   await updateConversationRecord(env, conversationId, messages, lastVisible);
+  relayMessageToDiscord(updated, env, ctx);
 
-  return jsonResponse({ ok: true, message: updated }, 200, request, env);
+  return jsonResponse({ ok: true, message: updated, discordSync: true }, 200, request, env);
 }
 
-async function handleDeleteMessage(request, env) {
+async function handleDeleteMessage(request, env, ctx) {
   ensureDb(env);
   const payload = await readJson(request);
   const url = new URL(request.url);
@@ -795,7 +800,7 @@ async function handleDeleteMessage(request, env) {
 
   if (target.deletedAt) {
     const responseBody = isAdmin ? { ok: true, message: target } : { ok: true };
-    return jsonResponse(responseBody, 200, request, env);
+    return jsonResponse({ ...responseBody, discordSync: true }, 200, request, env);
   }
 
   if (!isAdmin) {
@@ -804,7 +809,7 @@ async function handleDeleteMessage(request, env) {
     }
   }
 
-  const now = Date.now();
+  const now = Math.max(Date.now(), (target.editedAt || target.createdAt) + 1);
   const deletedBy = isAdmin ? "admin" : senderId;
   const updated = {
     ...target,
@@ -817,9 +822,10 @@ async function handleDeleteMessage(request, env) {
   messages[index] = updated;
   const lastVisible = getLastVisibleMessage(messages);
   await updateConversationRecord(env, conversationId, messages, lastVisible);
+  relayMessageToDiscord(updated, env, ctx);
 
   const responseBody = isAdmin ? { ok: true, message: updated } : { ok: true };
-  return jsonResponse(responseBody, 200, request, env);
+  return jsonResponse({ ...responseBody, discordSync: true }, 200, request, env);
 }
 
 async function readJson(request) {
@@ -1069,9 +1075,7 @@ async function requireDiscordBridge(request, env) {
 
 
 function isAdminRequest(request, env) {
-  if (!env.ADMIN_KEY) {
-    return true;
-  }
+  if (!env.ADMIN_KEY) return false;
   const headerKey = request.headers.get("X-Admin-Key") || "";
   const url = new URL(request.url);
   const queryKey = url.searchParams.get("adminKey") || "";
@@ -1080,9 +1084,6 @@ function isAdminRequest(request, env) {
 }
 
 function requireAdmin(request, env) {
-  if (!env.ADMIN_KEY) {
-    return;
-  }
   if (!isAdminRequest(request, env)) {
     throw new HttpError(403, "Unauthorized");
   }
@@ -1345,7 +1346,7 @@ function applySnippet(snippet, args, meta) {
 }
 
 function relayMessageToDiscord(message, env, ctx) {
-  if (!message?.text || !env.SMOKEBOT_API_URL || !env.DISCORD_BRIDGE_KEY) {
+  if (!message?.text || message.requestId?.startsWith("discord:") || !env.SMOKEBOT_API_URL || !env.DISCORD_BRIDGE_KEY) {
     return;
   }
   const task = relayMessageToDiscordThread(message, env).catch((error) => {
@@ -1359,19 +1360,28 @@ function relayMessageToDiscord(message, env, ctx) {
 }
 
 async function relayMessageToDiscordThread(message, env) {
-  const conversation = await readConversation(env, message.conversationId);
-  if (!conversation) {
-    throw new Error("Conversation not found for Discord relay");
+  let conversation = await readConversation(env, message.conversationId);
+  if (!conversation) throw new Error("Conversation not found for Discord relay");
+
+  let threadId = conversation.discordThreadId;
+  if (!threadId) {
+    // Only the initial send may create a thread. It rereads edits made during creation.
+    if (message.editedAt || message.deletedAt) return;
+    threadId = await createDiscordConversationThread(env, conversation, message);
+    conversation = await readConversation(env, message.conversationId);
   }
 
-  const threadId = conversation.discordThreadId || await createDiscordConversationThread(env, conversation, message);
-  const senderName = sanitizeDiscordLabel(message.senderName || (message.role === "support" ? "Support" : "Guest"));
-  const roleLabel = message.role === "support" ? "Support" : "User";
-  const prefix = `**${roleLabel} · ${senderName}**\n`;
-  const chunks = splitDiscordMessage(prefix, message.text);
-
-  for (const content of chunks) {
-    await createDiscordMessage(env, threadId, content);
+  const latest = parseMessagesJson(conversation.messagesJson).find((item) => item.id === message.id) || message;
+  const body = { threadId, ...discordRevision(latest, Boolean(message.editedAt || message.deletedAt)) };
+  // Replaying the same revision is safe even if Discord received the first request.
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await smokeBotRequest(env, body, "PUT");
+      return;
+    } catch (error) {
+      if (attempt === 2) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** attempt));
+    }
   }
 }
 
@@ -1400,14 +1410,10 @@ async function createDiscordConversationThread(env, conversation, firstMessage) 
   return threadId;
 }
 
-async function createDiscordMessage(env, channelId, content) {
-  return smokeBotRequest(env, { threadId: channelId, content });
-}
-
-async function smokeBotRequest(env, body) {
+async function smokeBotRequest(env, body, method = "POST") {
   const baseUrl = String(env.SMOKEBOT_API_URL || "").replace(/\/+$/, "");
   const response = await fetch(`${baseUrl}/api/support-chat/messages`, {
-    method: "POST",
+    method,
     headers: {
       Authorization: `Bearer ${env.DISCORD_BRIDGE_KEY}`,
       "Content-Type": "application/json",
@@ -1416,36 +1422,10 @@ async function smokeBotRequest(env, body) {
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const detail = stringField(data?.message) || `HTTP ${response.status}`;
+    const detail = stringField(data?.message) || stringField(data?.error) || `HTTP ${response.status}`;
     throw new Error(`SmokeBot request failed: ${detail}`);
   }
   return data;
-}
-
-function splitDiscordMessage(prefix, text) {
-  const firstLimit = DISCORD_MESSAGE_LENGTH - prefix.length;
-  const chunks = [];
-  let remaining = String(text || "");
-  let first = true;
-  while (remaining) {
-    const limit = first ? firstLimit : DISCORD_MESSAGE_LENGTH;
-    let cut = Math.min(limit, remaining.length);
-    if (cut < remaining.length) {
-      const newline = remaining.lastIndexOf("\n", cut);
-      const space = remaining.lastIndexOf(" ", cut);
-      const boundary = Math.max(newline, space);
-      if (boundary > Math.floor(limit * 0.6)) {
-        cut = boundary;
-      }
-    }
-    const part = remaining.slice(0, cut).trim();
-    if (part) {
-      chunks.push(`${first ? prefix : ""}${part}`);
-    }
-    remaining = remaining.slice(cut).trimStart();
-    first = false;
-  }
-  return chunks;
 }
 
 function buildDiscordThreadName(conversation, message) {
@@ -1454,14 +1434,6 @@ function buildDiscordThreadName(conversation, message) {
     .trim();
   const suffix = sanitizeDiscordLabel(conversation.id).slice(-8);
   return `support-${name || "guest"}-${suffix}`.slice(0, 100);
-}
-
-function sanitizeDiscordLabel(value) {
-  return String(value || "")
-    .replace(/[\r\n\t]+/g, " ")
-    .replace(/[*_`~|<>@]/g, "")
-    .trim()
-    .slice(0, 80);
 }
 
 function sanitizeDiscordCode(value) {

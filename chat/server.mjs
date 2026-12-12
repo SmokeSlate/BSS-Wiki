@@ -1,6 +1,7 @@
 import express from 'express'
 import { fileURLToPath } from 'node:url'
 import { pipeline } from 'node:stream/promises'
+import { previousMessage, syncRevision } from './revisions.mjs'
 import { installMedia } from './media.mjs'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
@@ -64,10 +65,18 @@ app.all(['/api/messages', '/api/presence', '/api/stream'], async (req, res) => {
   const stream = req.path === '/api/stream'
   const timeout = setTimeout(() => controller.abort(), stream ? 300000 : 20000)
   try {
+    const previous = messages && req.method === 'DELETE'
+      ? await previousMessage(worker, req.body, headers, controller.signal)
+      : null
     const response = await fetch(url, {
       method: req.method, headers, signal: controller.signal, redirect: 'error',
       body: req.method === 'GET' ? undefined : JSON.stringify({ ...req.body, role: 'user' })
     })
+    if (messages && response.ok && ['PATCH', 'DELETE'].includes(req.method)) {
+      const result = await response.json()
+      syncRevision(result, previous).catch(error => console.error(error.message))
+      return res.status(response.status).json(result)
+    }
     res.status(response.status).type(stream && response.ok ? 'text/event-stream' : 'application/json')
     res.flushHeaders()
     await pipeline(response.body, res)
