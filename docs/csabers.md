@@ -10,17 +10,7 @@ Qosmetics is broken due to a dependency update. It will not be fixed. Upgrade to
 
 You can find ReeSabers at <https://patreon.com/beatleader>
 
-If you want custom sabers for free, update to 1.40.8:
-
-1. Open MBF Launcher.
-2. Click on the ⚙️ icon. (between the `Your Mods` and `Add Mods`)
-3. Click `Uninstall Beat Saber`.
-4. Close MBF Launcher and open your app library.
-5. Go to all and redownload Beat Saber.
-6. Open MBF Launcher and click `Select Version` (not exactly the text).
-7. Select Use Latest Moddable for 1.40.8 (as of now) or any other version.
-8. Select `Confirm Downgrade` and then `Mod My App`.
-9. Continue like normal.
+For free custom sabers, [switch to Beat Saber 1.40.8](/vchange) and install **Custom Models** in MBF.
 
 ### Installing custom sabers
 

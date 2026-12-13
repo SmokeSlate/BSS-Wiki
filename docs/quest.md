@@ -52,10 +52,7 @@ If you like videos better, [see my video](https://bsv.sm0ke.org).
 
 ### 5. Downgrading Beat Saber & modding via MBF
 1. Go to **MBF Launcher** You should now see the modding interface.
-2. Select a Beat Saber version to downgrade to (blue text):
-    - **v1.37** - more mods available but less stable.
-    - **v1.40.7** - more stable with fewer mods (has custom sabers).
-        - Select `Latest Moddable` to select **v1.40.7**
+2. To use **1.40.8**, choose **Choose another version** and select **1.40.8_7379** when MBF offers it. This is the main version supported by [MBF Tools](/mbftools).
 3. Tap **Confirm Downgrade** for your chosen version.
 4. Tap `Mod The App` to begin the downgrade and mod installation.
     - This process can take ~15 minutes; wait until it finishes. **MAKE SURE YOUR HEADSET DOES *NOT* POWER OFF DURING THIS**

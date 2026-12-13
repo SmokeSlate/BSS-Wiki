@@ -47,12 +47,13 @@ Mods are installed through **MBF Launcher** after you've modded your game. See t
 | **PlaylistManager** | Create and manage playlists of custom maps in-game. |
 | **Counters Plus** | Configurable HUD counters during play (score %, missed notes, combo, etc.). |
 | **Chroma** | Extended lighting and colour effects for maps that use the Chroma format. |
-| **NoodleExtensions** | Custom note movements and choreography — required for many modern maps. |
 | **MappingExtensions** | Extra precision lanes and note positions beyond the standard grid. |
 | **AudioLink** | Syncs lighting and visual effects to in-game audio in real time. |
 | **SongChartVisualizer** | Displays a note density graph while browsing songs. |
 | **Intro Skip** | Skips the game intro so you reach the menu faster. |
 | **No Promo** | Removes promotional banners and pop-ups. |
+
+**Noodle Extensions** adds custom note movements and choreography. If Beat Saber closes during startup on 1.40.8 after adding it, disable it in **Your Mods** and relaunch. Version 1.6.3 crashed during startup on the tested Quest 3. An attempt with 1.6.2 also crashed, with PlaylistCore on the stack. [Startup crash details](https://github.com/SmokeSlate/MBF-Tools/issues/48)
 
 ::: tip Custom Sabers on 1.40.8
 Install **Custom Models** from within MBF Launcher, then see the [Custom Sabers guide](/csabers) for how to get and install saber files.
