@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { createHmac } from 'node:crypto'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -11,6 +12,7 @@ test('gateway uses authorized history on delete and skips Worker-managed revisio
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const { previousMessage, syncRevision } = await import('./revisions.mjs')
   const updates = []
+  const staffKey = createHmac('sha256','test-key').update('mbf-staff-revisions-v1').digest('hex')
   const edited = {
     conversationId: 'abc123', senderId: 'abc123', role: 'user', senderName: 'Guest (abc123)',
     text: 'revised', originalText: 'first', createdAt: 1000, editedAt: 1200,
@@ -18,8 +20,9 @@ test('gateway uses authorized history on delete and skips Worker-managed revisio
   }
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     if (options.method === 'PUT') {
-      assert.equal(options.headers.Authorization, 'Bearer test-key')
-      updates.push(JSON.parse(options.body))
+      const payload = JSON.parse(options.body)
+      assert.equal(options.headers.Authorization, 'Bearer ' + (payload.chunks[0].includes('**Support · ') ? staffKey : 'test-key'))
+      updates.push(payload)
       return Response.json({ ok: true })
     }
     assert.equal(url.href, 'https://worker.invalid/api/messages?conversationId=abc123')
@@ -41,4 +44,14 @@ test('gateway uses authorized history on delete and skips Worker-managed revisio
   assert.equal(updates[1].deleted, true)
   assert.equal(updates[1].threadId, undefined)
   assert.equal(await previousMessage('https://worker.invalid', { ...fields, senderId: 'wrong' }, headers), undefined)
+  const staff = { ...edited, role:'support', senderName:'Staff' }
+  await syncRevision({ok:true,message:staff})
+  assert.equal(updates.length,2)
+  await syncRevision({ok:true,message:staff},null,true)
+  assert.deepEqual(updates[2].originalChunks,['**Support · Staff**\nfirst'])
+  await syncRevision({ok:true,message:{...staff,discordCorrection:true}},null,true)
+  assert.equal(updates[3].originalChunks,undefined)
+  assert.deepEqual(updates[3].chunks,['[EDIT] **Support · Staff**\nrevised'])
+  await syncRevision({ok:true,message:{...staff,discordCorrection:true,deletedAt:1500}},null,true)
+  assert.deepEqual(updates[4].chunks,['[DELETE] **Support · Staff**\nrevised'])
 })

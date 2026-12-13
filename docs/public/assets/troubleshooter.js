@@ -48,6 +48,21 @@
     };
   }
 
+  function renderLinkList(links) {
+    var items = links.map(function (link) {
+      var url;
+      try {
+        url = new URL(link.href, global.location.href);
+      } catch (_) {
+        return "";
+      }
+      if (url.protocol !== "https:" && url.protocol !== "http:") return "";
+      return '<li><a class="underline decoration-indigo-400/50 underline-offset-4 hover:text-indigo-200" href="' +
+        escapeHtml(url.href) + '">' + escapeHtml(link.label) + "</a></li>";
+    }).join("");
+    return items ? '<ul class="space-y-2 text-sm text-indigo-300">' + items + "</ul>" : "";
+  }
+
   function normalizeResult(result) {
     return {
       title: asText(result && result.title),
@@ -347,10 +362,16 @@
         : '<span class="px-3 py-1 rounded-full bg-indigo-500/20 text-indigo-200 text-xs border border-indigo-400/30">Start</span>';
 
       var choicesHtml = node.choices.map(function (choice, index) {
+        var descriptionId = "runtime-choice-description-" + index;
         return (
-          '<button type="button" data-choice-index="' + index + '" class="inline-flex text-white bg-indigo-500 border-0 py-2 px-5 focus:outline-none hover:bg-indigo-400 text-base rounded-full mr-2 mb-2">' +
+          '<div class="text-center">' +
+          '<button type="button" data-choice-index="' + index + '"' +
+          (choice.description ? ' aria-describedby="' + descriptionId + '"' : "") +
+          ' class="inline-flex text-white bg-indigo-500 border-0 py-2 px-5 hover:bg-indigo-400 text-base rounded-full">' +
           escapeHtml(choice.label || ("Choice " + (index + 1))) +
-          "</button>"
+          "</button>" +
+          (choice.description ? '<p id="' + descriptionId + '" class="text-sm text-gray-400 mt-1">' + escapeHtml(choice.description) + "</p>" : "") +
+          "</div>"
         );
       }).join("");
 
@@ -370,6 +391,20 @@
         : (node.image
             ? '<img src="' + escapeHtml(node.image) + '" alt="' + escapeHtml(activeTitle) + '" class="mx-auto mb-6 rounded-xl max-h-64 w-auto border border-gray-700" />'
             : "");
+      var resultLinksHtml = isResultView ? renderLinkList(result.links) : "";
+      var supportLinksHtml = isResultView ? renderLinkList(flow.quickLinks) : "";
+      var supportHtml = isResultView && (supportLinksHtml || flow.supportChecklist.length)
+        ? '<div class="mt-8 border-t border-gray-700 pt-5 max-w-2xl mx-auto text-left">' +
+            '<h3 class="font-semibold text-white mb-2">Still need help?</h3>' +
+            (flow.supportChecklist.length
+              ? '<p class="text-sm text-gray-300">Include these details when you contact support.</p>' +
+                '<ul class="list-disc list-inside my-3 text-sm text-gray-300">' + flow.supportChecklist.map(function (item) {
+                  return "<li>" + escapeHtml(item) + "</li>";
+                }).join("") + "</ul>"
+              : "") +
+            supportLinksHtml +
+          "</div>"
+        : "";
       var resultBodyHtml = isResultView
         ? (
             (result.steps.length
@@ -377,12 +412,10 @@
                   return "<li>" + escapeHtml(step) + "</li>";
                 }).join("") + "</ol>"
               : "") +
-            (result.links.length
+            (resultLinksHtml
               ? '<div class="mt-6 max-w-2xl mx-auto text-left">' +
                   '<p class="text-xs uppercase tracking-[0.2em] text-gray-500 mb-3">Resources</p>' +
-                  '<ul class="space-y-2 text-sm text-indigo-300">' + result.links.map(function (link) {
-                    return '<li><a class="underline decoration-indigo-400/50 underline-offset-4 hover:text-indigo-200" href="' + escapeHtml(link.href) + '">' + escapeHtml(link.label) + "</a></li>";
-                  }).join("") + "</ul>" +
+                  resultLinksHtml +
                 "</div>"
               : "")
           )
@@ -421,8 +454,9 @@
           '<h2 class="text-3xl font-bold text-white">' + escapeHtml(activeTitle) + "</h2>" +
           (activeIntroHtml ? '<div class="md-copy text-gray-300 mt-4 text-lg ' + (isResultView ? "max-w-2xl" : "max-w-2xl mx-auto") + '">' + activeIntroHtml + "</div>" : "") +
           (!isResultView && detailHtml ? '<div class="md-copy text-sm text-gray-400 mt-3 max-w-2xl mx-auto">' + detailHtml + "</div>" : "") +
-          (!isResultView && choicesHtml ? '<div class="flex flex-wrap justify-center mt-8">' + choicesHtml + "</div>" : "") +
+          (!isResultView && choicesHtml ? '<div class="flex flex-wrap justify-center gap-4 mt-8">' + choicesHtml + "</div>" : "") +
           resultBodyHtml +
+          supportHtml +
           '<div class="flex flex-wrap justify-center gap-2 mt-8">' +
             '<button type="button" id="runtime-back" class="inline-flex text-white bg-gray-900 border border-gray-700 py-2 px-4 hover:border-gray-500 text-sm rounded-full"' + (state.trail.length ? "" : " disabled") + '>Back</button>' +
             '<button type="button" id="runtime-reset" class="inline-flex text-white bg-indigo-500 border-0 py-2 px-4 hover:bg-indigo-400 text-sm rounded-full">Restart</button>' +

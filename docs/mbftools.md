@@ -1,6 +1,6 @@
 # MBF Tools and Setup
 
-**MBF Tools** is a open source app for Meta Quest that combines the full Beat Saber modding setup flow into a simple interface.
+**MBF Tools** is an open-source Quest app that guides you through Developer Mode, Wireless Debugging, and Beat Saber modding.
 
 ## Instructions
 
@@ -19,11 +19,15 @@
    - Check if Android developer mode is on (and guide you to enable it if not).
    - Open Wireless Debugging for you.
    - Prompt you to enter the 6-digit pairing code.
-3. The app detects the pairing and debug ports automatically. No manual entry needed.
+3. Enter the six-digit code from **Pair device with pairing code**. The app tries to find both ports. If it cannot, enter the pairing dialog's port and the main Wireless Debugging page's port under **Change Details**.
 
 ### 3. Launch MBF
 
-Once paired, tap **Launch MBF In This App**. The MBF mod loader opens inside the built-in browser with the native bridge running — you're ready to mod Beat Saber.
+Beat Saber **1.40.8** is the main version supported by MBF Tools. After pairing, [back up your saves](/faq#backup-and-restore), then choose **Set up 1.40.8** when you launch MBF. The app selects that build and installs its recommended mods when the version is available for your installation.
+
+Downgrading from Beat Saber **1.47.0_38915** downloads about 890 MB of patch files before core and recommended mods. Keep the headset awake and connected while MBF downloads and applies the patches. Other starting versions may need different downloads.
+
+For manual setup, choose **Open MBF**, then **Choose another version** and select **1.40.8_7379** if it appears. Confirm that version before tapping **Mod the app**.
 
 ---
 
@@ -38,10 +42,10 @@ Once paired, tap **Launch MBF In This App**. The MBF mod loader opens inside the
 - The pairing code expires quickly — request a new one if needed.
 
 **MBF won't launch**
-- Ensure the ADB connection is established (green status) before tapping Launch.
-- If the status shows "Not connected," tap **Refresh Connection** or re-run pairing.
+- Check that **Wireless Debugging** is on.
+- If the status shows **Not connected**, refresh the connection first. If needed, use the current port on the main Wireless Debugging page. Pair again with a fresh code if the headset no longer lists the app or the refresh still fails.
 
-For any other issues, use the **Share Debug Logs** button inside the app to generate a support code, then post it in [Discord](https://d.sm0ke.org) or the [Support Chat](https://chat.mbf.tools/).
+For other errors, use the [troubleshooter](/fix/). **Share Debug Logs** in MBF Tools gives you a code you can share with [Discord](https://d.sm0ke.org) or [Support Chat](https://chat.mbf.tools/).
 
 ---
 

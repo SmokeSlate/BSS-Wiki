@@ -4,7 +4,7 @@ export function discordRevision(latest, includeOriginal = true) {
   const sender = sanitizeDiscordLabel(latest.senderName || (latest.role === "support" ? "Support" : "Guest"));
   const role = latest.role === "support" ? "Support" : "User";
   const prefix = `**${role} · ${sender}**\n`;
-  const marker = latest.deletedAt ? "[DELETE] " : "";
+  const marker = latest.deletedAt ? "[DELETE] " : latest.discordCorrection ? "[EDIT] " : "";
   const body = {
     webMessageId: latest.id,
     createdAt: latest.createdAt,

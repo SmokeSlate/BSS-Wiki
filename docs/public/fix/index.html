@@ -211,16 +211,17 @@
               '<div class="mt-6 pt-5 border-t border-gray-700">' +
                 '<p class="text-xs font-semibold uppercase tracking-widest text-gray-500 mb-3">Ask a follow-up</p>' +
                 '<div id="chat-history" class="space-y-3 mb-4"></div>' +
-                '<div class="flex gap-2">' +
+                '<form id="chat-form" class="flex gap-2">' +
                   '<input id="chat-input" type="text" maxlength="500" ' +
+                    'aria-label="Follow-up question" aria-describedby="chat-status" ' +
                     'placeholder="e.g. Why is QuestSounds logging errors?" ' +
                     'class="flex-1 bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white ' +
                     'placeholder-gray-600 focus:outline-none focus:border-indigo-500 transition-colors" />' +
-                  '<button id="chat-send" type="button" ' +
+                  '<button id="chat-send" type="submit" ' +
                     'class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white text-sm ' +
                     'font-medium rounded-lg transition-colors shrink-0">Ask</button>' +
-                '</div>' +
-                '<p id="chat-status" class="text-xs text-gray-500 mt-2 min-h-[1rem]"></p>' +
+                '</form>' +
+                '<p id="chat-status" role="status" class="text-xs text-gray-500 mt-2 min-h-[1rem]"></p>' +
               '</div>' +
             '</div>'
           );
@@ -254,51 +255,48 @@
         }
 
         function initChat(code) {
+          var form = document.getElementById("chat-form");
           var sendBtn = document.getElementById("chat-send");
           var input = document.getElementById("chat-input");
-          if (!sendBtn || !input) return;
+          if (!form || !sendBtn || !input) return;
 
-          function send() {
-            var q = input.value.trim();
+          async function send(event) {
+            event.preventDefault();
+            var draft = input.value;
+            var q = draft.trim();
             if (!q || sendBtn.disabled) return;
-            input.value = "";
             sendBtn.disabled = true;
             setChatStatus("Thinking…");
-            renderChatMessage("user", q);
-
-            fetch(LOGS_API + "/followup/" + encodeURIComponent(code), {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ question: q, history: chatHistory }),
-              signal: AbortSignal.timeout(45000),
-            })
-              .then(function (r) { return r.json(); })
-              .then(function (data) {
-                sendBtn.disabled = false;
-                if (!data.ok) {
-                  var msg = data.error || "Error";
-                  if (data.retryAfter) msg += " (retry in " + data.retryAfter + "s)";
-                  if (data.banned) msg = "⛔ " + msg;
-                  setChatStatus(msg, true);
-                  return;
-                }
-                chatHistory.push({ role: "user", content: q });
-                chatHistory.push({ role: "assistant", content: data.answer });
-                // keep last 10 messages (5 exchanges)
-                if (chatHistory.length > 10) chatHistory = chatHistory.slice(-10);
-                renderChatMessage("assistant", data.answer);
-                setChatStatus("");
-              })
-              .catch(function (err) {
-                sendBtn.disabled = false;
-                setChatStatus(err.message || "Request failed", true);
+            try {
+              var response = await fetch(LOGS_API + "/followup/" + encodeURIComponent(code), {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ question: q, history: chatHistory }),
+                signal: AbortSignal.timeout(45000),
               });
+              var data = await response.json();
+              if (!form.isConnected) return;
+              if (!response.ok || !data.ok) {
+                var msg = data.error || "Follow-up failed. Try again.";
+                if (data.retryAfter) msg += " (retry in " + data.retryAfter + "s)";
+                setChatStatus(msg, true);
+                return;
+              }
+              if (input.value === draft) input.value = "";
+              chatHistory.push({ role: "user", content: q });
+              chatHistory.push({ role: "assistant", content: data.answer });
+              if (chatHistory.length > 10) chatHistory = chatHistory.slice(-10);
+              renderChatMessage("user", q);
+              renderChatMessage("assistant", data.answer);
+              setChatStatus("");
+            } catch (err) {
+              if (form.isConnected) setChatStatus(err.message || "Follow-up failed. Try again.", true);
+            } finally {
+              sendBtn.disabled = false;
+            }
           }
 
-          sendBtn.addEventListener("click", send);
-          input.addEventListener("keydown", function (e) {
-            if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
-          });
+          form.addEventListener("submit", send);
         }
 
         function escapeHtml(v) {

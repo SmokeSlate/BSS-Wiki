@@ -3,10 +3,11 @@
   "description": "",
   "intro": "Pick the step you're stuck on and follow the questions. If nothing here solves it, contact support at the bottom of any result.",
   "supportChecklist": [
-    "Beat Saber version (1.37, 1.40.8, etc.)",
-    "Headset model (Quest 2, 3, 3s) or PC",
-    "What changed before it broke",
-    "Screenshot of the error or what you see"
+    "Exact Beat Saber and MBF Tools versions",
+    "Headset model or PC",
+    "The step that stopped and what changed before it broke",
+    "Error text or a screenshot with pairing codes and account details hidden",
+    "MBF Tools debug share code, if available"
   ],
   "quickLinks": [
     {
@@ -15,14 +16,14 @@
     },
     {
       "label": "Support Chat",
-      "href": "/support"
+      "href": "https://chat.mbf.tools/"
     }
   ],
   "root": {
     "title": "What step are you stuck on?",
     "image": "",
     "question": "Choose the stage that best matches your problem.",
-    "details": "If you are not sure, start at the beginning — Downloading APKs — and work forward.",
+    "details": "Start with the first step that failed. If MBF Tools is already open, choose Setup and pairing or Beat Saber patch, reinstall, or save.",
     "choices": [
       {
         "label": "Downloading APKs",
@@ -241,7 +242,7 @@
                             "links": [
                               {
                                 "label": "Back to the guide",
-                                "href": "/quest#using-dev-tools-opener-to-enable-developer-mode"
+                                "href": "/quest#_4-using-dev-tools-opener-to-enable-developer-mode"
                               }
                             ]
                           },
@@ -268,7 +269,7 @@
                                   "links": [
                                     {
                                       "label": "Back to the guide",
-                                      "href": "/quest#using-dev-tools-opener-to-enable-developer-mode"
+                                      "href": "/quest#_4-using-dev-tools-opener-to-enable-developer-mode"
                                     }
                                   ]
                                 },
@@ -330,7 +331,7 @@
                       "links": [
                         {
                           "label": "Back to the guide",
-                          "href": "/quest#using-dev-tools-opener-to-enable-developer-mode"
+                          "href": "/quest#_4-using-dev-tools-opener-to-enable-developer-mode"
                         }
                       ]
                     },
@@ -370,6 +371,225 @@
                   }
                 ]
               }
+            }
+          ]
+        }
+      },
+      {
+        "label": "MBF Tools setup and pairing",
+        "description": "Wrong port, expired code, or a dropped connection",
+        "result": null,
+        "next": {
+          "title": "MBF Tools setup and pairing",
+          "image": "",
+          "question": "Where does setup stop?",
+          "details": "Leave the main Wireless Debugging page open so you can check whether the app is still paired.",
+          "choices": [
+            {
+              "label": "The pairing code is rejected",
+              "description": "",
+              "result": {
+                "title": "Request a fresh pairing code",
+                "image": "",
+                "summary": "Wireless Debugging generates a temporary pairing code and pairing port.",
+                "steps": [
+                  "Use the headset owner's account and turn on Wireless Debugging.",
+                  "Select Pair device with pairing code and enter the new six-digit code in MBF Tools.",
+                  "If detection fails, open Change Details and enter the port shown in the pairing dialog."
+                ],
+                "links": [
+                  {
+                    "label": "MBF Tools setup guide",
+                    "href": "/mbftools"
+                  }
+                ]
+              },
+              "next": null
+            },
+            {
+              "label": "It's paired, but says Not connected",
+              "description": "",
+              "result": {
+                "title": "Refresh the Wireless Debugging connection",
+                "image": "",
+                "summary": "The connection port can change when Wireless Debugging restarts.",
+                "steps": [
+                  "Turn Wireless Debugging on and check whether MBF Tools still appears as paired.",
+                  "In MBF Tools, refresh the connection. If needed, use the port on the main Wireless Debugging page.",
+                  "Pair again only if the headset no longer lists the app or refreshing still fails."
+                ],
+                "links": [
+                  {
+                    "label": "MBF Tools setup guide",
+                    "href": "/mbftools"
+                  },
+                  {
+                    "label": "Open Support Chat",
+                    "href": "https://chat.mbf.tools/"
+                  }
+                ]
+              },
+              "next": null
+            },
+            {
+              "label": "Open Guide or Settings doesn't take me where I expect",
+              "description": "",
+              "result": {
+                "title": "Open Android Developer Options",
+                "image": "",
+                "summary": "Horizon Settings and Android Developer Options are separate.",
+                "steps": [
+                  "Open the setup guide or use Quest Settings Opener if the Android settings panel does not appear.",
+                  "If Android Developer Options is missing, follow the Build Number instructions for your headset.",
+                  "Return to MBF Tools once Wireless Debugging is enabled."
+                ],
+                "links": [
+                  {
+                    "label": "MBF Tools setup guide",
+                    "href": "/mbftools"
+                  },
+                  {
+                    "label": "Read the FAQ",
+                    "href": "/faq"
+                  }
+                ]
+              },
+              "next": null
+            }
+          ]
+        }
+      },
+      {
+        "label": "Beat Saber patch, reinstall, or save",
+        "description": "Awaiting patch, failed install, resource errors, older scores, or missing Rec Mods",
+        "result": null,
+        "next": {
+          "title": "Beat Saber patch, reinstall, or save",
+          "image": "",
+          "question": "What happened in MBF or when you opened Beat Saber?",
+          "details": "Keep a separate copy of your current saves before removing or downgrading the game.",
+          "choices": [
+            {
+              "label": "No version is offered or MBF is awaiting a patch",
+              "description": "",
+              "result": {
+                "title": "Check the available downgrade target",
+                "image": "",
+                "summary": "The exact build matters. Use the versions MBF offers for the game currently installed.",
+                "steps": [
+                  "Check the full Beat Saber version displayed in MBF.",
+                  "If MBF offers a moddable version, back up your saves before confirming the downgrade.",
+                  "If MBF shows no compatible build, wait for a patch or use the documented release-channel path."
+                ],
+                "links": [
+                  {
+                    "label": "Change versions",
+                    "href": "/vchange"
+                  },
+                  {
+                    "label": "Read the FAQ",
+                    "href": "/faq"
+                  }
+                ]
+              },
+              "next": null
+            },
+            {
+              "label": "Patch failed or the game disappeared",
+              "description": "",
+              "result": {
+                "title": "Save the error and check the app library",
+                "image": "",
+                "summary": "The game can be removed before Android finishes installing the replacement.",
+                "steps": [
+                  "Take a screenshot of the exact error and keep your save backups.",
+                  "If the game is missing, reinstall the owned copy from the Meta Store before retrying.",
+                  "Use Share Debug Logs in MBF Tools and include the exact error and both app versions when contacting support."
+                ],
+                "links": [
+                  {
+                    "label": "Open Support Chat",
+                    "href": "https://chat.mbf.tools/"
+                  }
+                ]
+              },
+              "next": null
+            },
+            {
+              "label": "Beat Saber says there is no storage for required resources after a restore",
+              "description": "The game is installed, but shows a storage error as it opens.",
+              "result": {
+                "title": "Let Beat Saber recreate its cache files",
+                "image": "",
+                "summary": "The error can appear when Beat Saber cannot use copied Unity cache files, even when the headset has free space.",
+                "steps": [
+                  "Check available storage in Quest Settings and keep a separate copy of your complete backup.",
+                  "If this started after copying the entire files folder, set that copy aside and let the freshly installed game open once.",
+                  "Close the game and restore your saves and profiles. Leave the il2cpp, UnityCache, and com.unity.addressables folders that Beat Saber created.",
+                  "If the game still shows the error before you restore any files, contact support with the game version, free space, and exact error."
+                ],
+                "links": [
+                  {
+                    "label": "Backup FAQ",
+                    "href": "/faq#backup-and-restore"
+                  },
+                  {
+                    "label": "Open Support Chat",
+                    "href": "https://chat.mbf.tools/"
+                  }
+                ]
+              },
+              "next": null
+            },
+            {
+              "label": "My scores or settings look older",
+              "description": "",
+              "result": {
+                "title": "Keep both versions of the save",
+                "image": "",
+                "summary": "An existing DataKeeper save can be older than the copy MBF just backed up.",
+                "steps": [
+                  "Stop playing and keep copies of the current game save and the older DataKeeper backup.",
+                  "Check ModsBeforeFriday/PlayerData.backup.dat for the save MBF copied before patching.",
+                  "Contact support before overwriting either copy if you aren't sure which one has your latest progress."
+                ],
+                "links": [
+                  {
+                    "label": "Backup FAQ",
+                    "href": "/faq#backup-and-restore"
+                  },
+                  {
+                    "label": "Open Support Chat",
+                    "href": "https://chat.mbf.tools/"
+                  }
+                ]
+              },
+              "next": null
+            },
+            {
+              "label": "Rec Mods is missing or installed only part of the pack",
+              "description": "",
+              "result": {
+                "title": "Check Your Mods and the catalog for your build",
+                "image": "",
+                "summary": "The recommended pack is available for a limited set of versions.",
+                "steps": [
+                  "Open Add Mods in MBF and search for the mod by name.",
+                  "Check Your Mods to see which mods and dependencies are enabled.",
+                  "If something failed, capture the specific mod name and error for support."
+                ],
+                "links": [
+                  {
+                    "label": "Read the FAQ",
+                    "href": "/faq"
+                  },
+                  {
+                    "label": "Open Support Chat",
+                    "href": "https://chat.mbf.tools/"
+                  }
+                ]
+              },
+              "next": null
             }
           ]
         }
@@ -709,6 +929,32 @@
                   }
                 ]
               }
+            },
+            {
+              "label": "Another version or I don't know",
+              "description": "A crash or startup failure on any other build",
+              "result": {
+                "title": "Capture the crash before changing the install",
+                "image": "",
+                "summary": "The exact game build and the point where it crashes help narrow down the cause.",
+                "steps": [
+                  "Open MBF Tools and use Diagnostics to check the installed Beat Saber version.",
+                  "Use Share Debug Logs after reproducing the crash. Note whether it happens at startup, on every song, or on one map.",
+                  "If the crash started after enabling a mod, disable that mod in Your Mods and try again.",
+                  "Keep a separate copy of your saves before uninstalling, downgrading, or restoring a backup."
+                ],
+                "links": [
+                  {
+                    "label": "Backup FAQ",
+                    "href": "/faq#backup-and-restore"
+                  },
+                  {
+                    "label": "Open Support Chat",
+                    "href": "https://chat.mbf.tools/"
+                  }
+                ]
+              },
+              "next": null
             }
           ]
         }
