@@ -1,6 +1,6 @@
 # Beat Saber support
 
-[Chat](https://chat.mbf.tools/) runs on mm-1 in `/opt/stacks/bss-chat`. Docker Compose runs the Node service and a named Cloudflare Tunnel. The service forwards visitor messages, presence and live replies to the existing Worker at `https://bsm-api.sm0ke.org`. D1 keeps conversation history. SmokeBot and the admin dashboard continue to use the Worker directly.
+[Chat](https://chat.mbf.tools/) runs on mm-1 in `/opt/stacks/bss-chat`. Docker Compose runs the Node service and a named Cloudflare Tunnel. The service forwards visitor messages, presence and live replies to the existing Worker at `https://bsm-api.sm0ke.org`. D1 keeps conversation history. [MBF Tools](../chat-notif/README.md) handles Discord support. The bot and the admin dashboard send staff replies to the Worker directly.
 
 ## Embed on mbf.tools
 

@@ -1,7 +1,8 @@
 import express from 'express'
 import { fileURLToPath } from 'node:url'
 import { pipeline } from 'node:stream/promises'
-import { previousMessage, syncRevision } from './revisions.mjs'
+import { previousMessage, syncRevision, secret } from './revisions.mjs'
+import { createActivity } from './activity.mjs'
 import { installMedia } from './media.mjs'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
@@ -10,6 +11,7 @@ const chat = 'https://chat.mbf.tools'
 const wiki = 'https://wiki.mbf.tools'
 const legacy = 'https://wiki.sm0ke.org'
 const app = express()
+const activity = createActivity(secret)
 app.disable('x-powered-by')
 app.use((req, res, next) => {
   res.set({
@@ -52,6 +54,21 @@ app.get('/api/resume', (req, res) => {
 
 // Only forward the visitor API. Bot and staff credentials stay on the Worker.
 app.use(express.json({ limit: '64kb' }))
+app.post('/api/update', async (req, res) => {
+  const id = req.get('X-Conversation')
+  if (!activity.fromStaff(id, req.get('Authorization'))) return res.sendStatus(401)
+  const message = req.body?.revision
+  if (message) {
+    if (message.conversationId !== id || !['user','support'].includes(message.role) ||
+        (!message.deletedAt && message.role !== 'support')) return res.sendStatus(400)
+    await syncRevision({ok: true, message}, null, true)
+  }
+  res.sendStatus(204)
+})
+app.post('/api/typing', (req, res) => {
+  activity.typing(req.body?.conversationId, req.get('X-Client-Token'))
+  res.sendStatus(204)
+})
 app.all(['/api/messages', '/api/presence', '/api/stream'], async (req, res) => {
   const messages = req.path === '/api/messages'
   if (req.method !== 'GET' && !(messages && ['POST', 'DELETE', 'PATCH'].includes(req.method))) return res.sendStatus(405)
@@ -72,14 +89,19 @@ app.all(['/api/messages', '/api/presence', '/api/stream'], async (req, res) => {
       method: req.method, headers, signal: controller.signal, redirect: 'error',
       body: req.method === 'GET' ? undefined : JSON.stringify({ ...req.body, role: 'user' })
     })
-    if (messages && response.ok && ['PATCH', 'DELETE'].includes(req.method)) {
+    if (messages && response.ok && req.method !== 'GET') {
       const result = await response.json()
-      syncRevision(result, previous).catch(error => console.error(error.message))
+      activity.changed(req.body.conversationId)
+      if (req.method !== 'POST') syncRevision(result, previous).catch(error => console.error(error.message))
       return res.status(response.status).json(result)
     }
     res.status(response.status).type(stream && response.ok ? 'text/event-stream' : 'application/json')
     res.flushHeaders()
-    await pipeline(response.body, res)
+    if (stream && response.ok) {
+      await activity.stream(response.body, res, url.searchParams.get('conversationId'), headers['X-Client-Token'], controller.signal)
+    } else {
+      await pipeline(response.body, res)
+    }
   } catch {
     if (!res.headersSent && !res.destroyed) res.status(502).json({ error: 'Support is unreachable. Please try again.' })
     else res.destroy()
@@ -101,3 +123,4 @@ app.use((err, req, res, next) => {
   res.status(err.status || 500).json({ error: 'Request failed. Please try again.' })
 })
 const server = app.listen(process.env.PORT || 8080, process.env.HOST || '127.0.0.1', () => console.log('Listening on port ' + server.address().port))
+activity.attach(server)

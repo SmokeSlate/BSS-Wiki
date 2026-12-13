@@ -1,54 +1,66 @@
 # Discord support bridge
 
-The support chat sends Discord work through the hosted SmokeBot API. It does not use a webhook, and the Worker never stores the Discord bot token.
+[MBF Tools](https://discord.com/channels/1385295315245989999/1441397893570232411) handles web support in SmokeServer’s private `#support-logs` channel. The first web message starts a public thread within that channel. Reply inside the thread to reach the player. The Worker maps the thread ID to the conversation, so renaming a thread is safe. Messages in the parent channel, bot messages and webhooks stay out of the chat.
 
-When a visitor sends the first web message, the Worker posts a short information message in the configured support channel, creates a public thread from that message, and posts the visitor's message inside the thread. Later web messages use the saved thread ID.
+Players see the staff member’s server nickname or Discord display name and any attachment links. MBF Tools expands a recognized `!snippet` with its arguments. Once the chat accepts it, the bot posts a named copy in Discord. For ordinary replies, a silent “Delivered to web chat” confirmation disappears after five seconds. This confirms the chat saved the reply. The player may still be offline. A ⚠️ means delivery could not be confirmed. Check the player’s chat before retrying.
 
-`smokebotreply.py` is a hosted SmokeBot `message_all` script trigger. It sends human messages from managed Discord threads back to the matching web chat. It checks the thread's parent channel before making an HTTP request, and the Worker rejects thread IDs that are not mapped to a web conversation.
+## Discord commands
+
+Use these commands inside an existing player thread under `#support-logs`. The bot checks the thread's parent, owner and chat ID before sending a request. The confirmation and version result are private to the staff member who ran the command. The thread also records who sent a request.
+
+| Command | Result |
+| --- | --- |
+| `/diagnostic` | Ask the player to review a diagnostic. Players without in-app requests can use Share Debug Logs and send the code in chat. |
+| `/screenshot` | Ask for a screenshot the player can review before sharing. |
+| `/recording` | Ask for a 15-second recording. The player can also attach a video manually. |
+| `/app-version` | Check the last reported MBF Tools version against the latest stable APK release. No message goes to the player. |
+
+Requests expire in 30 minutes. The link opens a review screen. The player decides whether to capture or send anything.
+
+The version check reads the 100 most recent thread posts for an in-app version or a player-shared diagnostic. A shared diagnostic describes the app at upload time. The bot also checks new log links and reports the version in Discord. An older Studio client can identify itself without a version number. In that case the bot reports the version as unknown until a diagnostic is available.
+
+## Typing and live replies
+
+When a player types in an existing chat, MBF Tools shows Discord’s native typing indicator in that thread. Staff typing in the thread triggers “Support is typing” on the website. Draft text stays on the sender’s device. The indicator expires after about ten seconds of inactivity.
+
+The bot opens an authenticated WebSocket to `wss://chat.mbf.tools/api/discord/activity`. Only conversation IDs and event types travel over the socket. The gateway accepts typing events from a visitor only while the Worker has authorized a live stream with the same chat ID and token. When a reply is saved, the browser fetches the latest messages immediately. If the socket drops, the ordinary message stream continues and the bot reconnects automatically.
+
+## Hosting and handoff
+
+On `discordbot2`, SmokeBot runs the public API at `botapi.sm0ke.org`. It authenticates `POST` and `PUT` requests to `/api/support-chat/messages` and forwards new work to MBF Tools on loopback port 8081. The dedicated Discord client only handles support. Both processes use the same SQLite file for snippets, thread IDs and message revisions.
+
+Deploy `main.py`, `storage.py`, `support_bridge.py`, `support_chat.py`, `support_commands.py` and `support_bot.py` from the [bot repository](https://github.com/SmokeSlate/discordBots/tree/main/SmokeBot) in the same working directory. Start the updated SmokeBot before enabling `mbf-support.service`. The unit loads the dedicated Discord token from the root-only file `/etc/mbf-support/token` via systemd credentials. Neither the Worker nor the chat container needs a Discord token.
+
+Enable the Message Content intent and grant MBF Tools View Channel, Send Messages, Create Public Threads, Send Messages in Threads, Read Message History and Add Reactions in the support channel.
+
+Check the service on the bot host with these commands.
+
+```sh
+systemctl is-active mbf-support.service
+curl -sS http://127.0.0.1:8081/healthz
+curl -sS http://127.0.0.1:8080/healthz
+```
+
+The port 8081 health check reports `ready` for the Discord connection and `activity` for the WebSocket. On first startup, MBF Tools waits for Discord access and the shared key before recording both bot IDs and the handoff time in `support-bot-owner`. SmokeBot then ignores incoming support messages to prevent duplicate replies. Restarting either process preserves that choice. If MBF Tools goes offline, restore the service or its channel permissions. Restart it after deploying updated bot modules.
 
 ## Edits and deletions
 
-The Worker creates threads with `POST /api/support-chat/messages`. The deployed visitor gateway forwards authorized edits and deletions with `PUT` on that endpoint. It reads the visitor's message before deletion because the Worker hides deleted messages from subsequent visitor requests.
+The staff workspace lets staff edit support replies and delete either side of the conversation. A deleted message remains visible with a strike through its text in staff history. Staff cannot rewrite a player's words.
 
-The Worker source in this repo also supports sending revisions directly, including the original post. When it returns `discordSync: true`, the gateway skips its own relay. This keeps deployments compatible with both versions. SmokeBot stores the Discord post IDs for each web message in SQLite. Edits reuse those IDs, adding or removing continuation posts when the length changes. Each revision has a timestamp so a delayed request cannot overwrite a newer edit or undo a deletion.
+Changes saved through the dashboard and the player gateway trigger authenticated refresh signals. Open chats use the existing event stream. The staff inbox uses `/api/events` with its session cookie. Both ends fetch the current history and reconcile edits and deletions. With an older Worker, the dashboard also sends the saved revision to the gateway for Discord delivery.
 
-Deleting a message hides it from the visitor and the bot inbox. The admin API retains the message text, original text and deletion details in the conversation history. Discord keeps the last text, with `[DELETE]` at the beginning of each post. Replies written by people in Discord stay under their authors' control.
+The visitor gateway on mm-1 reads a message before deleting it and forwards authorized edits and deletions with `PUT`. If the Worker returns `discordSync: true`, it handles the revision directly and the gateway skips its own relay.
 
-For older conversations, SmokeBot looks for one matching sequence of its own posts near the original send time. If it cannot identify the original posts, it posts the current revision separately to avoid changing the wrong message.
+SmokeBot edits Discord posts it wrote before the handoff. MBF Tools edits its own posts, including new posts in older threads. The bridge stores post IDs for each web message. It reuses those IDs and adds or removes continuation posts as needed. For older posts without saved IDs, the original bot looks for a unique match near the send time. If the match is ambiguous, it posts the revision separately. Revision timestamps prevent delayed updates from undoing an edit or deletion.
 
-Deploy SmokeBot with `support_chat.py` before publishing the Worker. Run `node --test chat-worker/discord.test.mjs` with Node 24 to check the relay against a temporary SQLite database.
+Deletion hides the message from the visitor and bot inbox. The admin API retains the text, original text and deletion details. Discord keeps the last text with `[DELETE]` at the start of each post.
 
-## Discord bot permissions
-
-The bot needs these permissions in the support channel:
-
-- View Channel
-- Send Messages
-- Create Public Threads
-- Send Messages in Threads
-- Read Message History
-
-Enable the Message Content intent for SmokeBot so the script trigger can read staff replies and attachments.
+For a human-authored Discord post, dashboard changes appear in a separate bot message marked `[EDIT]` or `[DELETE]`. Only the original author can edit their Discord post. To sync changes made directly in Discord, deploy the Worker with `PATCH` and `DELETE` on `/api/discord/replies`. These routes check the Discord bridge credential and match the original reply by thread and message ID. The bot ignores changes to its own receipts and keeps snippet commands so removing a command can retract its web reply.
 
 ## Worker configuration
 
-Set these values in Cloudflare before deploying:
+Set `SMOKEBOT_API_URL` to the public API origin and store `DISCORD_BRIDGE_KEY` with `npx wrangler secret put DISCORD_BRIDGE_KEY`. Configure the same random secret for both bot processes through `SUPPORT_CHAT_BRIDGE_KEY_FILE` or `SUPPORT_CHAT_BRIDGE_KEY`. Staff sign-in uses a separate key. The [visitor gateway](../chat/README.md) receives only a derived key for revisions.
 
-```sh
-npx wrangler secret put DISCORD_BRIDGE_KEY
-```
+MBF Tools sends replies to `/api/discord/replies`. The Worker deduplicates retries by Discord message ID. Keep the old hosted `chat` and `wiki-support-chat` triggers disabled to avoid duplicate delivery.
 
-Set `SMOKEBOT_API_URL` as a Worker variable. `DISCORD_BRIDGE_KEY` must be a separate random secret shared only with SmokeBot. SmokeBot itself owns the Discord token and support-channel ID.
-
-Create the trigger at [bot.sm0ke.org/scripts](https://bot.sm0ke.org/scripts/) with these settings:
-
-- Name: `wiki-support-chat`
-- Event: `message_all`
-- Pattern: empty
-- Match type: `contains`
-- Allowed channels: empty, because each conversation creates a new thread
-- Enabled: yes
-
-Paste the script into the editor and replace its bridge-key placeholder there. Keep the checked-in placeholder unchanged so the key does not enter Git history.
-
-After deployment, delete the retired `DISCORD_WEBHOOK_URL` Worker secret.
+Run `node --test chat-worker/discord.test.mjs` from the wiki repository to check the relay against a temporary SQLite database.

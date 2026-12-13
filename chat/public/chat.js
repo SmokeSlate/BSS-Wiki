@@ -33,6 +33,8 @@ let streaming = false
 let online = navigator.onLine
 let available = false
 const nodes = new Map()
+let historyVersion = 0
+const removed = new Set()
 
 function element(tag, className, text) {
   const node = document.createElement(tag)
@@ -93,7 +95,26 @@ function draft(text) {
   if (!editing) save(key.draft, text)
   refresh()
 }
+let typingUntil
+let nextTyping = 0
+function supportTyping(active) {
+  clearTimeout(typingUntil)
+  const follow = nearBottom()
+  $('typing').hidden = !active
+  if (follow) bottom()
+  if (active) typingUntil = setTimeout(() => supportTyping(false), 10500)
+}
+function sendTyping() {
+  if (!token || !streaming || !online || editing || busy || !input.value.trim() ||
+      document.hidden || Date.now() < nextTyping) return
+  nextTyping = Date.now() + 6000
+  fetch('/api/typing', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Client-Token': token },
+    body: JSON.stringify({ conversationId: id }), signal: AbortSignal.timeout(3000)
+  }).catch(() => {})
+}
 input.oninput = () => {
+  sendTyping()
   if (!editing) save(key.draft, input.value)
   if (!busy) notice('')
   refresh()
@@ -116,6 +137,16 @@ $('welcome').onclick = event => {
 function addCode(code) {
   if (typeof code !== 'string' || !/^[a-z0-9]{5}$/i.test(code) || input.value.includes('MBF log code: ' + code)) return
   draft(input.value.trimEnd() + (input.value.trim() ? '\n' : '') + 'MBF log code: ' + code)
+}
+
+function visitorName() {
+  const name = 'Guest (' + id + ')'
+  const version = document.documentElement.dataset.mbfVersion
+  if (/^\d{1,5}(?:\.\d{1,5}){1,3}(?:-[a-zA-Z0-9.-]{1,24})?$/.test(version)) {
+    return name + ' · MBF Tools ' + version
+  }
+  // Earlier Studio builds added the native button but supplied no version.
+  return embedded && $('code').textContent === 'Send Log' ? name + ' · MBF Tools Studio' : name
 }
 $('code').onclick = () => {
   $('log-dialog').returnValue = ''
@@ -183,12 +214,15 @@ $('latest').onclick = bottom
 function messageNode(msg) {
   const mine = msg.role === 'user' && msg.senderId === id
   const row = element('article', mine ? 'mine' : '')
+  row.dataset.revision = msg.editedAt || msg.createdAt
   const bubble = element('div', 'bubble')
   const { body, urls } = attachments(msg.text)
   // Markdown-it escapes HTML. Remote images are disabled except the media hosts above.
   bubble.innerHTML = md.render(body)
   for (const link of bubble.querySelectorAll('a')) {
-    link.target = '_blank'
+    const plan = msg.role === 'support' && /^https:\/\/staff\.mbf\.tools\/plan\/[a-f0-9]{32}$/.test(link.href)
+    if (plan) link.classList.add('review-plan')
+    link.target = plan && embedded && parent === window ? '_self' : '_blank'
     link.rel = 'noopener noreferrer'
   }
   for (const url of urls) {
@@ -217,7 +251,16 @@ scroller.addEventListener('scroll', () => { followMedia = nearBottom() })
 function showMessages(messages, initial = false, force = false) {
   const follow = initial || force || nearBottom()
   for (const msg of messages) {
-    if (nodes.has(msg.id)) continue
+    if (removed.has(msg.id)) continue
+    const existing = nodes.get(msg.id)
+    if (existing) {
+      if (msg.editedAt > Number(existing.dataset.revision)) {
+        const updated = messageNode(msg)
+        existing.replaceWith(updated)
+        nodes.set(msg.id, updated)
+      }
+      continue
+    }
     const date = new Date(msg.createdAt).toDateString()
     if (!last || new Date(last).toDateString() !== date) {
       log.append(element('div', 'day', date === new Date().toDateString() ? 'Today' : date))
@@ -227,6 +270,7 @@ function showMessages(messages, initial = false, force = false) {
     nodes.set(msg.id, row)
     log.append(row)
     if (!initial && msg.role !== 'user') {
+      supportTyping(false)
       if (!follow) $('latest').hidden = false
       if (embedded) parent.postMessage({ type: 'mbf:reply' }, 'https://mbf.tools')
       if (!document.hasFocus() && $('notify').getAttribute('aria-pressed') === 'true') {
@@ -262,7 +306,9 @@ function confirmDelete(msg) {
     refresh()
     try {
       await api('messages', 'DELETE', { messageId: msg.id })
-      nodes.get(msg.id).remove()
+      historyVersion++
+      removed.add(msg.id)
+      nodes.get(msg.id)?.remove()
       nodes.delete(msg.id)
       log.querySelectorAll('.day').forEach(day => { if (!day.nextElementSibling?.matches('article')) day.remove() })
       showMessages([])
@@ -360,6 +406,7 @@ $('message-form').onsubmit = async event => {
   event.preventDefault()
   if (send.disabled || busy) return
   const original = input.value
+  let pending
   busy = true
   input.readOnly = !!editing
   refresh()
@@ -371,9 +418,8 @@ $('message-form').onsubmit = async event => {
     notice('Sending…')
     if (editing) {
       const { message } = await api('messages', 'PATCH', { messageId: editing.msg.id, text })
-      const row = messageNode(message)
-      nodes.get(message.id).replaceWith(row)
-      nodes.set(message.id, row)
+      historyVersion++
+      showMessages([message])
       cancelEdit()
     } else {
       // Keep access even if the first response gets lost after the Worker writes it.
@@ -381,18 +427,29 @@ $('message-form').onsubmit = async event => {
         token = crypto.randomUUID().replaceAll('-', '')
         save(key.token, token)
       }
-      const data = await api('messages', 'POST', { text, senderName: 'Guest (' + id + ')' })
+      pending = element('article', 'mine pending')
+      pending.append(element('div','bubble',original.trim() || 'Attachment'),element('div','meta','Sending…'))
+      log.append(pending)
+      $('welcome').hidden = true
+      bottom()
+      const data = await api('messages', 'POST', { text, senderName: visitorName() })
+      pending.remove()
       token = data.clientToken || token
       save(key.token, token)
       for (const item of files) removeFile(item)
       if (input.value === original) draft('')
+      historyVersion++
       showMessages([data.message], false, true)
       listen()
     }
     notice('')
     connection(true)
   } catch (err) { notice(err.message + ' Your draft is still here.', true) }
-  finally { busy = false; input.readOnly = false; refresh() }
+  finally {
+    pending?.remove()
+    $('welcome').hidden = nodes.size > 0
+    busy = false; input.readOnly = false; refresh()
+  }
 }
 
 // Use fetch so the session token stays in a header, including on the event stream.
@@ -414,11 +471,18 @@ async function listen() {
       while ((end = buffer.indexOf('\n\n')) !== -1) {
         const frame = buffer.slice(0, end)
         buffer = buffer.slice(end + 2)
-        if (frame.startsWith('event: messages')) showMessages(JSON.parse(frame.split('data: ')[1]).messages)
+        if (frame.startsWith('event: messages')) showMessages(JSON.parse(frame.slice(frame.indexOf('data: ') + 6)).messages)
+        if (frame.startsWith('event: typing')) supportTyping(true)
+        if (frame.startsWith('event: reply') || frame.startsWith('event: refresh')) {
+          if (frame.startsWith('event: reply')) supportTyping(false)
+          // Fetch the saved reply now. The regular stream still covers missed events.
+          loadHistory(false).catch(() => {})
+        }
       }
     }
   } catch { connection(false) }
   finally {
+    supportTyping(false)
     setTimeout(async () => {
       try { await loadHistory(false); connection(true) } catch { connection(false) }
       streaming = false
@@ -427,10 +491,26 @@ async function listen() {
   }
 }
 async function loadHistory(initial) {
-  const query = new URLSearchParams({ conversationId: id, after: last })
+  const version = ++historyVersion
+  const before = [...nodes.keys()]
+  const query = new URLSearchParams({ conversationId: id })
   const data = await api('messages?' + query)
+  if (version !== historyVersion) return
+  const visible = new Set(data.messages.map(m => m.id))
+  for (const old of before) {
+    if (visible.has(old)) continue
+    if (editing?.msg.id === old) cancelEdit()
+    removed.add(old)
+    nodes.get(old)?.remove()
+    nodes.delete(old)
+  }
+  log.querySelectorAll('.day').forEach(day => { if (!day.nextElementSibling?.matches('article')) day.remove() })
+  if (!nodes.size) last = 0
   showMessages(data.messages, initial)
 }
+document.addEventListener('visibilitychange', () => {
+  if (ready && token && !document.hidden) loadHistory(false).catch(() => {})
+})
 async function start() {
   const session = await api('resume').catch(() => ({}))
   if (session.id && (!token || id === session.id)) {

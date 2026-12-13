@@ -157,6 +157,9 @@ export default {
       if (path === "/api/discord/replies" && request.method === "POST") {
         return await handleDiscordReply(request, env);
       }
+      if (path === "/api/discord/replies" && ["PATCH", "DELETE"].includes(request.method)) {
+        return await reviseDiscordReply(request, env, ctx);
+      }
 
       if (path === "/api/messages" && request.method === "GET") {
         return await handleGetMessages(request, env);
@@ -261,16 +264,7 @@ async function handleGetMessages(request, env) {
     limit,
     includeDeleted: isAdmin,
   });
-  let filtered = messages;
-  if (!isAdmin) {
-    filtered = filtered
-      .map((msg) => {
-        const { originalText, deletedAt, deletedBy, ...rest } = msg;
-        return rest;
-      });
-  }
-
-  return jsonResponse({ messages: filtered }, 200, request, env);
+  return jsonResponse({ messages }, 200, request, env);
 }
 
 async function handleStream(request, env) {
@@ -286,12 +280,12 @@ async function handleStream(request, env) {
     url.searchParams.get("token") ||
     request.headers.get("X-Client-Token") ||
     "";
-  if (!isAdmin) {
-    const meta = await readConversation(env, conversationId);
-    if (!meta || !token || token !== meta.token) {
-      throw new HttpError(403, "Unauthorized");
-    }
-  }
+  const meta = await readConversation(env, conversationId);
+  if (!isAdmin && (!meta || !token || token !== meta.token)) throw new HttpError(403, "Unauthorized");
+  const revisions = conversation => parseMessagesJson(conversation?.messagesJson)
+    .filter(m => m.editedAt || m.deletedAt)
+    .map(m => [m.id, m.editedAt, m.deletedAt].join(":")).join(",");
+  let lastRevisions = revisions(meta);
 
   const afterParam = url.searchParams.get("after");
   let lastMessageAt = afterParam ? Number(afterParam) : 0;
@@ -320,7 +314,7 @@ async function handleStream(request, env) {
   };
 
   const schedulePoll = (controller) => {
-    const delay = idlePolls > 2 ? 15000 : 5000;
+    const delay = idlePolls > 2 ? 10000 : 2500;
     pollTimer = setTimeout(async () => {
       if (closed) {
         return;
@@ -334,8 +328,18 @@ async function handleStream(request, env) {
         const conversation = await readConversation(env, conversationId);
         if (!conversation) {
           idlePolls = Math.min(idlePolls + 1, 5);
-          schedulePoll(controller);
           return;
+        }
+        if (!isAdmin && conversation.token !== token) {
+          closed = true;
+          clearInterval(heartbeatTimer);
+          controller.close();
+          return;
+        }
+        const current = revisions(conversation);
+        if (current !== lastRevisions) {
+          lastRevisions = current;
+          sendEvent(controller, "refresh", {});
         }
         const messages = readMessagesFromJson(conversation.messagesJson, {
           after: lastMessageAt,
@@ -358,7 +362,7 @@ async function handleStream(request, env) {
         });
       } finally {
         inFlight = false;
-        schedulePoll(controller);
+        if (!closed) schedulePoll(controller);
       }
     }, delay);
   };
@@ -614,6 +618,43 @@ async function handleDiscordReply(request, env) {
   );
 }
 
+async function reviseDiscordReply(request, env, ctx) {
+  await requireDiscordBridge(request, env);
+  const payload = await readJson(request);
+  const threadId = stringField(payload.threadId);
+  const id = stringField(payload.messageId);
+  const deleting = request.method === "DELETE";
+  const text = stringField(payload.text);
+  if (!/^\d{1,22}$/.test(threadId) || !/^\d{1,22}$/.test(id) ||
+      (!deleting && (!text || text.length > MAX_MESSAGE_LENGTH))) {
+    throw new HttpError(400, "Invalid Discord revision");
+  }
+  const conversation = await readConversationByDiscordThread(env, threadId);
+  const messages = parseMessagesJson(conversation?.messagesJson);
+  const m = messages.find(item => item.role === "support" && item.requestId === "discord:" + id
+    && item.senderId.startsWith("discord:"));
+  if (!m || (!deleting && m.senderId !== "discord:" + stringField(payload.senderId))) {
+    throw new HttpError(404, "No matching Discord reply");
+  }
+  if (!m.deletedAt && (deleting || m.text !== text)) {
+    const now = Math.max(Date.now(), (m.editedAt || m.createdAt) + 1);
+    m.originalText ||= m.text;
+    if (deleting) {
+      m.deletedAt = now;
+      m.deletedBy = "discord";
+    } else {
+      m.text = text;
+      m.editedAt = now;
+      m.editedBy = m.senderId;
+    }
+    await updateConversationRecord(env, conversation.id, messages, getLastVisibleMessage(messages), conversation.messagesJson);
+    // A human's own edit is already visible in Discord. Only update an existing
+    // correction or preserve the deleted reply for the private staff thread.
+    if (deleting || m.discordCorrection) relayMessageToDiscord(m, env, ctx);
+  }
+  return jsonResponse({ ok: true, managed: true }, 200, request, env);
+}
+
 async function appendConversationMessage(env, input) {
   const conversation = input.conversation || await readConversation(env, input.conversationId);
   const messages = parseMessagesJson(conversation?.messagesJson);
@@ -638,7 +679,7 @@ async function appendConversationMessage(env, input) {
     }
   }
 
-  const now = Date.now();
+  const now = Math.max(Date.now(), (messages.at(-1)?.createdAt || 0) + 1);
   const clientToken = conversation?.token || input.clientToken || generateToken();
   const message = {
     id: crypto.randomUUID(),
@@ -655,7 +696,7 @@ async function appendConversationMessage(env, input) {
   messages.push(message);
   const trimmed = messages.length > MAX_MESSAGES ? messages.slice(-MAX_MESSAGES) : messages;
   const conversationName = conversation?.name || input.senderName || `Guest ${input.conversationId}`;
-  await env.DB.prepare(
+  const write = await env.DB.prepare(
     `INSERT INTO conversations (
       id,
       name,
@@ -674,7 +715,8 @@ async function appendConversationMessage(env, input) {
       last_message_role = excluded.last_message_role,
       last_message_sender_name = excluded.last_message_sender_name,
       token = COALESCE(conversations.token, excluded.token),
-      messages_json = excluded.messages_json`
+      messages_json = excluded.messages_json
+    WHERE conversations.messages_json IS ?`
   ).bind(
     input.conversationId,
     conversationName,
@@ -684,8 +726,14 @@ async function appendConversationMessage(env, input) {
     input.role,
     input.senderName,
     clientToken,
-    JSON.stringify(trimmed)
+    JSON.stringify(trimmed),
+    conversation?.messagesJson ?? null
   ).run();
+
+  if ((write.meta?.changes ?? write.changes) === 0) {
+    if (!conversation || input.retry) throw new HttpError(409, "Conversation changed. Please retry.");
+    return appendConversationMessage(env, { ...input, conversation: null, retry: true });
+  }
 
   return { message, clientToken, duplicate: false };
 }
@@ -733,12 +781,14 @@ async function handlePatchMessage(request, env, ctx) {
     throw new HttpError(404, "Message not found");
   }
   const message = messages[index];
+  if (message.deletedAt || (isAdmin && payload.expectedRevision !== undefined &&
+      payload.expectedRevision !== (message.editedAt || message.createdAt))) {
+    throw new HttpError(409, "Message changed");
+  }
+  if (isAdmin && message.role !== "support") throw new HttpError(403, "Only staff replies can be edited");
   if (!isAdmin) {
     if (!senderId || senderId !== message.senderId || message.role === "support") {
       throw new HttpError(403, "Unauthorized");
-    }
-    if (message.deletedAt) {
-      throw new HttpError(409, "Message deleted");
     }
   }
 
@@ -754,8 +804,9 @@ async function handlePatchMessage(request, env, ctx) {
     updated.originalText = message.text;
   }
   messages[index] = updated;
+  if (updated.requestId?.startsWith("discord:")) updated.discordCorrection = true;
   const lastVisible = getLastVisibleMessage(messages);
-  await updateConversationRecord(env, conversationId, messages, lastVisible);
+  await updateConversationRecord(env, conversationId, messages, lastVisible, conversation.messagesJson);
   relayMessageToDiscord(updated, env, ctx);
 
   return jsonResponse({ ok: true, message: updated, discordSync: true }, 200, request, env);
@@ -802,6 +853,10 @@ async function handleDeleteMessage(request, env, ctx) {
     const responseBody = isAdmin ? { ok: true, message: target } : { ok: true };
     return jsonResponse({ ...responseBody, discordSync: true }, 200, request, env);
   }
+  if (isAdmin && payload.expectedRevision !== undefined &&
+      payload.expectedRevision !== (target.editedAt || target.createdAt)) {
+    throw new HttpError(409, "Message changed");
+  }
 
   if (!isAdmin) {
     if (!senderId || senderId !== target.senderId || target.role === "support") {
@@ -821,7 +876,7 @@ async function handleDeleteMessage(request, env, ctx) {
   }
   messages[index] = updated;
   const lastVisible = getLastVisibleMessage(messages);
-  await updateConversationRecord(env, conversationId, messages, lastVisible);
+  await updateConversationRecord(env, conversationId, messages, lastVisible, conversation.messagesJson);
   relayMessageToDiscord(updated, env, ctx);
 
   const responseBody = isAdmin ? { ok: true, message: updated } : { ok: true };
@@ -961,6 +1016,7 @@ function normalizeMessage(message) {
     originalText: message.originalText || "",
     replyToMessageId: message.replyToMessageId || "",
     requestId: message.requestId || "",
+    discordCorrection: message.discordCorrection === true,
   };
 }
 
@@ -968,7 +1024,8 @@ function readMessagesFromJson(messagesJson, { after = 0, limit = MAX_MESSAGES, i
   const raw = parseMessagesJson(messagesJson).filter((item) => item && item.id);
   let messages = raw;
   if (!includeDeleted) {
-    messages = messages.filter((msg) => !msg.deletedAt);
+    messages = messages.filter((msg) => !msg.deletedAt)
+      .map(({ originalText, deletedAt, deletedBy, discordCorrection, ...visible }) => visible);
   }
   if (after) {
     messages = messages.filter((msg) => (msg.createdAt || 0) > after);
@@ -988,27 +1045,29 @@ function getLastVisibleMessage(messages) {
   return null;
 }
 
-async function updateConversationRecord(env, conversationId, messages, lastVisible) {
+async function updateConversationRecord(env, conversationId, messages, lastVisible, previous) {
   const lastMessageAt = lastVisible ? lastVisible.createdAt || 0 : 0;
   const lastMessagePreview = lastVisible ? previewText(lastVisible.text || "") : "";
   const lastMessageRole = lastVisible ? lastVisible.role || "user" : "";
   const lastMessageSenderName = lastVisible ? lastVisible.senderName || "" : "";
-  await env.DB.prepare(
+  const write = await env.DB.prepare(
     `UPDATE conversations
       SET last_message_at = ?,
           last_message_preview = ?,
           last_message_role = ?,
           last_message_sender_name = ?,
           messages_json = ?
-      WHERE id = ?`
+      WHERE id = ? AND messages_json IS ?`
   ).bind(
     lastMessageAt,
     lastMessagePreview,
     lastMessageRole,
     lastMessageSenderName,
     JSON.stringify(messages),
-    conversationId
+    conversationId,
+    previous
   ).run();
+  if ((write.meta?.changes ?? write.changes) === 0) throw new HttpError(409, "Conversation changed");
 }
 
 function previewText(text) {
@@ -1346,7 +1405,7 @@ function applySnippet(snippet, args, meta) {
 }
 
 function relayMessageToDiscord(message, env, ctx) {
-  if (!message?.text || message.requestId?.startsWith("discord:") || !env.SMOKEBOT_API_URL || !env.DISCORD_BRIDGE_KEY) {
+  if (!message?.text || !env.SMOKEBOT_API_URL || !env.DISCORD_BRIDGE_KEY) {
     return;
   }
   const task = relayMessageToDiscordThread(message, env).catch((error) => {
@@ -1372,7 +1431,8 @@ async function relayMessageToDiscordThread(message, env) {
   }
 
   const latest = parseMessagesJson(conversation.messagesJson).find((item) => item.id === message.id) || message;
-  const body = { threadId, ...discordRevision(latest, Boolean(message.editedAt || message.deletedAt)) };
+  const human = latest.requestId?.startsWith("discord:") && latest.senderId?.startsWith("discord:");
+  const body = { threadId, ...discordRevision(latest, !human && Boolean(message.editedAt || message.deletedAt)) };
   // Replaying the same revision is safe even if Discord received the first request.
   for (let attempt = 0; ; attempt++) {
     try {
