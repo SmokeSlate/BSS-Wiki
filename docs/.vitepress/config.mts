@@ -22,6 +22,7 @@ export default defineConfig({
   ],
 
   head: [
+    ['script', { 'defer': '', 'src': 'https://umami.smke.gg/script.js', 'data-website-id': '6340f062-7201-4171-988e-66b5c1ce3f1d', 'data-domains': 'wiki.mbf.tools', 'data-exclude-search': 'true', 'data-exclude-hash': 'true', 'data-do-not-track': 'true' }],
     ['script', {}, `if (location.hostname === 'wiki.sm0ke.org') location.replace('https://wiki.mbf.tools' + location.pathname + location.search + location.hash)`],
     ['link', { rel: 'icon', href: '/assets/logo.png' }],
     ['link', { rel: 'apple-touch-icon', sizes: '180x180', href: '/apple-touch-icon.png' }],
