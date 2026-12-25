@@ -516,6 +516,26 @@
               "next": null
             },
             {
+              "label": "The Android installer says there is not enough space",
+              "description": "Installation stops before I can start the game.",
+              "result": {
+                "title": "Check space for the installation",
+                "image": "",
+                "summary": "This error happens before Beat Saber opens. Restoring saves or changing Unity folders will not fix it.",
+                "steps": [
+                  "Check the free space in Quest Settings and keep a separate backup of your saves.",
+                  "Free up space and retry the installation. If it still fails, share the exact installer error and available space with support."
+                ],
+                "links": [
+                  {
+                    "label": "Open Support Chat",
+                    "href": "https://chat.mbf.tools/"
+                  }
+                ]
+              },
+              "next": null
+            },
+            {
               "label": "Beat Saber says there is no storage for required resources after a restore",
               "description": "The game is installed, but shows a storage error as it opens.",
               "result": {

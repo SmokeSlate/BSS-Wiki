@@ -9,7 +9,7 @@ A: Install [MBF Tools and Setup](https://mbf.tools), open it from Unknown Source
 A: Open the headset's Files app and look in Downloads. From the APK's menu, choose Package installer. After installing, look under Unknown Sources in your app library. Use the Files app if Mobile VR Station is missing scoped storage actions.
 
 **Q: Android Settings did not open from the guide. What now?**
-A: Open [Quest Settings Opener](https://github.com/SmokeSlate/QuestDevSettings/releases/download/2.0/OpenSettings.apk) and follow the [Android Settings instructions](/quest#using-dev-tools-opener-to-enable-developer-mode). If the headset has multiple accounts, use the headset owner's account for setup.
+A: Open [Quest Settings Opener](https://github.com/SmokeSlate/QuestDevSettings/releases/download/2.0/OpenSettings.apk) and follow the [Android Settings instructions](/quest#_4-using-dev-tools-opener-to-enable-developer-mode). If the headset has multiple accounts, use the headset owner's account for setup.
 
 **Q: Which port goes with the six-digit code?**
 A: On the Wireless Debugging page, choose Pair device with pairing code. The pairing dialog shows the temporary pairing port and the code. The main Wireless Debugging page shows a separate port for connecting after pairing. MBF Tools tries to detect both. Enter them under Change Details if detection fails.
